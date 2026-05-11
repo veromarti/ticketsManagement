@@ -1,58 +1,188 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Tickets API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST en Laravel 11 para gestión de tickets de incidentes y asignación de dispositivos tecnológicos dentro de una organización. Incluye autenticación con tokens, rate limiting, manejo centralizado de excepciones, notificaciones a Discord y monitoreo con Sentry.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **PHP 8.3** + **Laravel 11**
+- **SQL Server 2022** (vía Docker, con emulación Rosetta en Apple Silicon)
+- **Nginx** como reverse proxy
+- **Laravel Sanctum** para autenticación con tokens
+- **Sentry** para tracking de excepciones
+- **Discord webhooks** para alertas en tiempo real
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Arquitectura
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Arquitectura limpia con separación estricta de responsabilidades:
 
-## Learning Laravel
+\`\`\`
+Request → FormRequest (validación) → Controller (thin) → Service (lógica) → Model
+                                          ↓
+                                    ApiResponse (formato JSON estandarizado)
+\`\`\`
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Estructura de carpetas relevante:
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+\`\`\`
+app/
+├── Http/
+│   ├── Controllers/Api/    # Controllers delgados, solo orquestan
+│   ├── Middleware/         # LogApiRequest, etc.
+│   └── Requests/           # FormRequests por dominio
+├── Models/                 # Eloquent models
+├── Services/               # Lógica de negocio (TicketService, DeviceService, AssignmentService, AuthService, ActivityLogger, DiscordNotifier)
+├── Support/                # Helpers (ApiResponse)
+└── Providers/
+\`\`\`
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Requisitos previos
 
-## Agentic Development
+- Docker Desktop 4.16+ con Rosetta habilitado (si usas Apple Silicon)
+- Git
+- Cliente de SQL Server opcional (DBeaver / VS Code MSSQL extension)
+- Cuenta gratis en [Sentry](https://sentry.io) y un servidor de Discord con webhook
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalación rápida
 
-```bash
-composer require laravel/boost --dev
+\`\`\`bash
+# 1. Clonar
+git clone https://github.com/<usuario>/<repo>.git tickets-api
+cd tickets-api
 
-php artisan boost:install
-```
+# 2. Copiar y editar variables de entorno
+cp .env.example .env
+# Edita .env y completa DISCORD_WEBHOOK_URL y SENTRY_LARAVEL_DSN
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+# 3. Levantar contenedores
+docker compose up -d --build
 
-## Contributing
+# 4. Esperar ~30 segundos a que SQL Server termine de inicializar, luego:
+docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \\
+  -S localhost -U sa -P 'Sql2026!Strong' -C \\
+  -Q "CREATE DATABASE tickets_db;"
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# 5. Generar la APP_KEY de Laravel
+docker compose exec app php artisan key:generate
 
-## Code of Conduct
+# 6. Correr migraciones + seeders
+docker compose exec app php artisan migrate:fresh --seed
+\`\`\`
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+La API queda disponible en **`http://localhost:8000/api`**.
+El dashboard de métricas en **`http://localhost:8000/dashboard`**.
 
-## Security Vulnerabilities
+## Variables de entorno
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Las variables relevantes están en `.env.example`. Las más importantes:
 
-## License
+| Variable | Descripción |
+|---|---|
+| `DB_*` | Conexión a SQL Server (host `sqlserver` dentro de la red Docker) |
+| `DISCORD_WEBHOOK_URL` | Webhook de Discord para recibir alertas. [Cómo crearlo](https://support.discord.com/hc/es/articles/228383668) |
+| `SENTRY_LARAVEL_DSN` | DSN del proyecto Sentry. Se obtiene en Settings → Client Keys |
+| `APP_DEBUG` | `true` en desarrollo (muestra detalle de errores), `false` en producción |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Endpoints
+
+Todos los endpoints devuelven JSON con el formato:
+
+\`\`\`json
+{
+  "success": true|false,
+  "message": "...",
+  "data": { ... } | null,
+  "errors": { ... } | null
+}
+\`\`\`
+
+### Públicos (rate limit: 10 req/min por IP)
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/api/register` | Registrar usuario |
+| POST | `/api/login` | Login, devuelve token Sanctum |
+
+### Protegidos (`Authorization: Bearer <token>`, rate limit: 60 req/min)
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/me` | Datos del usuario autenticado |
+| POST | `/api/logout` | Revoca el token actual |
+| GET | `/api/tickets` | Listar tickets (filtros: `status`, `priority`, `user_id`, `device_id`) |
+| GET | `/api/tickets/{id}` | Detalle de un ticket |
+| POST | `/api/tickets` | Crear ticket |
+| PUT | `/api/tickets/{id}` | Actualizar ticket |
+| DELETE | `/api/tickets/{id}` | Eliminar ticket |
+| GET | `/api/devices` | Listar dispositivos |
+| GET | `/api/devices/{id}` | Detalle de un dispositivo |
+| POST | `/api/devices` | Registrar dispositivo |
+| PUT | `/api/devices/{id}` | Actualizar dispositivo |
+| DELETE | `/api/devices/{id}` | Eliminar dispositivo |
+| POST | `/api/devices/assign` | Asignar dispositivo a un usuario |
+| POST | `/api/devices/{id}/return` | Devolver dispositivo |
+| GET | `/api/devices/{id}/assignments` | Historial de asignaciones |
+
+## Postman
+
+La colección y el environment están en `docs/postman/`. Para importarlos:
+
+1. Abre Postman → Import
+2. Selecciona ambos archivos JSON
+3. Selecciona el environment "Tickets API - Local" arriba a la derecha
+4. Corre primero **Login** (auto-captura el token), luego cualquier endpoint protegido
+
+Usuarios de prueba del seeder:
+
+| Email | Password |
+|---|---|
+| `vero@test.com` | `password123` |
+| `empleado@test.com` | `password123` |
+
+## Integraciones
+
+### Discord webhooks
+
+- **Error 500**: cada excepción no controlada genera un embed rojo en el canal configurado, con endpoint, IP, exception class, mensaje y archivo:línea.
+- **Rate limit excedido**: embed naranja con endpoint e IP. Debounced a 1 mensaje cada 5 min por IP+endpoint para evitar spam.
+
+### Sentry
+
+Captura todas las excepciones 500 con stack trace completo, request data, breadcrumbs y contexto del usuario autenticado.
+
+## Logs personalizados
+
+Tres canales separados en `storage/logs/`:
+
+- `laravel-*.log` — log general de Laravel
+- `api-*.log` — un registro JSON por cada request a `/api/*` (método, path, status, duración, usuario, IP)
+- `security-*.log` — eventos de autenticación (register, login OK, login fallido, logout)
+
+Para ver en vivo:
+\`\`\`bash
+docker compose exec app tail -f storage/logs/api-$(date +%F).log
+\`\`\`
+
+## Comandos útiles
+
+\`\`\`bash
+docker compose up -d              # arrancar contenedores
+docker compose down               # detenerlos
+docker compose logs -f app        # logs del contenedor PHP
+docker compose exec app bash      # shell dentro del contenedor
+
+# Dentro del contenedor:
+php artisan migrate:fresh --seed  # resetear BD con data de prueba
+php artisan route:list -v         # listar rutas con middlewares
+php artisan cache:clear           # limpiar contadores de rate limit
+\`\`\`
+
+## Evidencias
+
+Ver carpeta `docs/evidences/`:
+- `discord/` — capturas de notificaciones a Discord
+- `sentry/` — capturas del dashboard de Sentry con issues capturados
+- `dashboard.png` — captura del dashboard de métricas
+
+## Autor
+
+Verónica Martínez — RA C# - RIWI
