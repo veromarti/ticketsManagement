@@ -15,15 +15,15 @@ API REST en Laravel 11 para gestión de tickets de incidentes y asignación de d
 
 Arquitectura limpia con separación estricta de responsabilidades:
 
-\`\`\`
+```
 Request → FormRequest (validación) → Controller (thin) → Service (lógica) → Model
                                           ↓
                                     ApiResponse (formato JSON estandarizado)
-\`\`\`
+```
 
 Estructura de carpetas relevante:
 
-\`\`\`
+```
 app/
 ├── Http/
 │   ├── Controllers/Api/    # Controllers delgados, solo orquestan
@@ -33,7 +33,7 @@ app/
 ├── Services/               # Lógica de negocio (TicketService, DeviceService, AssignmentService, AuthService, ActivityLogger, DiscordNotifier)
 ├── Support/                # Helpers (ApiResponse)
 └── Providers/
-\`\`\`
+```
 
 ## Requisitos previos
 
@@ -44,7 +44,7 @@ app/
 
 ## Instalación rápida
 
-\`\`\`bash
+```bash
 # 1. Clonar
 git clone https://github.com/<usuario>/<repo>.git tickets-api
 cd tickets-api
@@ -66,7 +66,7 @@ docker compose exec app php artisan key:generate
 
 # 6. Correr migraciones + seeders
 docker compose exec app php artisan migrate:fresh --seed
-\`\`\`
+```
 
 La API queda disponible en **`http://localhost:8000/api`**.
 El dashboard de métricas en **`http://localhost:8000/dashboard`**.
@@ -86,14 +86,14 @@ Las variables relevantes están en `.env.example`. Las más importantes:
 
 Todos los endpoints devuelven JSON con el formato:
 
-\`\`\`json
+```json
 {
   "success": true|false,
   "message": "...",
   "data": { ... } | null,
   "errors": { ... } | null
 }
-\`\`\`
+```
 
 ### Públicos (rate limit: 10 req/min por IP)
 
@@ -158,13 +158,13 @@ Tres canales separados en `storage/logs/`:
 - `security-*.log` — eventos de autenticación (register, login OK, login fallido, logout)
 
 Para ver en vivo:
-\`\`\`bash
+```bash
 docker compose exec app tail -f storage/logs/api-$(date +%F).log
-\`\`\`
+```
 
 ## Comandos útiles
 
-\`\`\`bash
+```bash
 docker compose up -d              # arrancar contenedores
 docker compose down               # detenerlos
 docker compose logs -f app        # logs del contenedor PHP
@@ -174,7 +174,7 @@ docker compose exec app bash      # shell dentro del contenedor
 php artisan migrate:fresh --seed  # resetear BD con data de prueba
 php artisan route:list -v         # listar rutas con middlewares
 php artisan cache:clear           # limpiar contadores de rate limit
-\`\`\`
+```
 
 ## Evidencias
 
